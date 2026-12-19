@@ -355,7 +355,50 @@ var batches = db.InvoiceList
 //}
 
 
-// 14
+
+
+// 14 (Honestly I can't solve the next query and GPT Helped me)
+var studentProfile = db.StudentList
+    .Single(s => s.StudentNumber == "S202400059");
+
+var membership = db.ProgramMembershipList
+    .Single(pm => pm.StudentId == studentProfile.Id);
+
+var programCourses = db.ProgramCourseList
+    .Where(pc => pc.ProgramId == membership.ProgramId);
+
+var passedCoursesCount = programCourses.Count(pc =>
+    db.EnrollmentList
+        .Any(e => e.Student.Id == studentProfile.Id
+            && e.Section.Course.Id == pc.CourseId
+            && e.FinalScore >= e.Section.Course.PassingScore)
+    );
+
+var eligibleCourses = programCourses
+    .Where(pc => 
+        !db.EnrollmentList
+            .Any(e =>
+                e.Student.Id == studentProfile.Id
+                && e.Section.Course.Id == pc.CourseId
+                && e.FinalScore >= e.Section.Course.PassingScore)
+
+        && db.CoursePrerequisiteList
+            .Where(p => p.CourseId == pc.CourseId)
+            .All(p =>
+                db.EnrollmentList.Any(e =>
+                    e.Student.Id == studentProfile.Id
+                    && e.Section.Course.Id == p.PrerequisiteCourseId
+                    && e.FinalScore >= e.Section.Course.PassingScore
+                    && e.FinalScore >= p.MinimumGradePercent
+                )
+            )
+    )
+    .Select(pc => pc.Course.Code)
+    .OrderBy(code => code)
+    .ToList();
+
+Console.WriteLine($"{membership.Program.Code}, passed {passedCoursesCount} courses");
+Console.WriteLine(string.Join(", ", eligibleCourses));
 
 
 // 15
@@ -427,6 +470,9 @@ var studentsAtRisk = db.EnrollmentList
 //}
 
 
+
+
+
 // 18:  GroupBy is a better here -> GroupBy CourseCode then take avg min max of finalScore
 
 var hardestCourses = db.CourseList
@@ -457,6 +503,10 @@ var hardestCourses = db.CourseList
 //}
 
 
+
+
+
+
 // 19:
 
 var transcript = db.EnrollmentList
@@ -475,6 +525,9 @@ var transcript = db.EnrollmentList
 //{
 //    Console.WriteLine($"{grade.TermCode} {grade.CourseCode} {grade.FinalGrade} {grade.CreditHours}h");
 //}
+
+
+
 
 
 // 20:
@@ -508,9 +561,9 @@ var CorsesNeedExtraSectionsNextTerm = db.CourseList
     })
     .OrderBy(x => x.SectionsCount);
 
-foreach (var course in CorsesNeedExtraSectionsNextTerm)
-{
-    Console.WriteLine($"{course.Code}: {course.SectionsCount}");
-}
+//foreach (var course in CorsesNeedExtraSectionsNextTerm)
+//{
+//    Console.WriteLine($"{course.Code}: {course.SectionsCount}");
+//}
 
 #endregion
